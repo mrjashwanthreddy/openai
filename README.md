@@ -1,66 +1,59 @@
-# Spring AI Ollama Demo
-![Java](https://img.shields.io/badge/Java-21-orange?style=flat-square&logo=openjdk)
-![Spring AI](https://img.shields.io/badge/Spring%20Boot-3.5.8-green?style=flat-square&logo=spring)
-![Spring AI](https://img.shields.io/badge/Spring%20AI-1.1.2-green?style=flat-square&logo=spring)
+![Spring AI Lab · Ollama   /   Qdrant   /   Spring AI](docs/cover.svg)
 
-This Spring Boot application demonstrates the capabilities of **Spring AI** by integrating with **Ollama** to run Large Language Models (LLMs) locally. It serves as a practical guide and boilerplate for implementing advanced AI features in Java.
+<p align="center"><a href="#how-it-works">How it works</a>　 /　 <a href="#run-locally"><strong>Run locally</strong></a>　 /　 <a href="#try-it">Try it</a>　 /　 <a href="https://github.com/mrjashwanthreddy#selected-projects">All six projects ↗</a></p>
 
-## 👤 Author
+Ask the same question twice, once with a plain chat prompt and once with retrieved context. This Spring Boot project puts **15 controllers** side by side so you can follow how memory, retrieval, streaming and tool calls change a request.
 
-**Jashwanth Reddy**
+## How it works
 
-* **GitHub**: [@mrjashwanthreddy](https://github.com/mrjashwanthreddy)
-* **LinkedIn**: [@jashwanth-java-developer](https://www.linkedin.com/in/jashwanth-java-developer/)
-* **Instagram**: [@mrjashwanthreddy](https://www.instagram.com/mr.jashwanthreddy/)
+```mermaid
+flowchart LR
+ A["HTTP request"] --> B["Chat controller"]
+ A --> C["RAG controller"]
+ C <--> D[("Qdrant")]
+ B --> E["Spring AI chat client"]
+ C --> E
+ E --> F["Ollama"]
+```
 
-## 🚀 Features
+| Start here | What to examine |
+| --- | --- |
+| [Plain chat](src/main/java/com/openai/controller/ChatController.java) | A message goes directly into the chat client. |
+| [Chat memory](src/main/java/com/openai/controller/ChatMemoryController.java) | How a conversation can retain previous turns. |
+| [Retrieval](src/main/java/com/openai/controller/RAGController.java) | Compare random, document and web-search routes. |
+| [Structured responses](src/main/java/com/openai/controller/StructuredOutputController.java) | Explore how the application shapes a model response. |
+| [Evaluation](src/main/java/com/openai/controller/EvaluatorTestingController.java) | Inspect how generated answers are evaluated. |
 
-* **Local LLM Integration**: Seamless connection to locally running models (e.g., Llama 3.2, Mistral) via Ollama.
-* **Chat Client**: Implementation of the `ChatClient` API for conversational interactions.
-* **RAG (Retrieval-Augmented Generation)**: Demonstrates the pattern of retrieving relevant context from a vector store to ground the AI's responses (refer to `RAGNotes.txt`).
-* **Tool Calling**: Examples of Function Calling, allowing the LLM to trigger specific Java methods to perform actions or fetch real-time data (refer to `ToolCallingInAI.txt`).
-* **MCP (Model Context Protocol)**: Implementation of MCP patterns in Spring AI. Check out the dedicated repositories:
-    * [mcpclient](https://github.com/mrjashwanthreddy/mcpclient) - Spring application to connect MCP server. 
-    * [mcpserverstdio](https://github.com/mrjashwanthreddy/mcpserverstdio) - For stdio connection type.
-    * [mcpserverremote](https://github.com/mrjashwanthreddy/mcpserverremote) - For streamable HTTP connection type.
-* **Docker Support**: Includes a `compose.yml` for easy environment setup for qdrant (vector database).
-* **Evaluator Testing**: Includes implementation of Relevancy and Fact Checking Evaluators.
+## Run locally
 
-## 🛠️ Prerequisites
+Use **JDK 21**, Docker Compose and a running Ollama instance. The [configuration](src/main/resources/application.properties) selects Ollama for chat. It also references `OPEN_API_KEY` for the OpenAI integration. Set that exact variable privately in the backend environment. Provider-backed calls may incur charges.
 
-* **Java 21**
-* **Spring Boot 3.5.8**
-* **Spring AI 1.1.2**
-* **Maven**
-* **Docker Desktop**
-* **Ollama**: Install locally or run via Docker.
-    * [Download Ollama](https://ollama.com/)
+Run from the project root in PowerShell. The H2 override replaces a developer-specific Windows path.
 
-## ⚙️ Installation & Setup
+```powershell
+ollama pull llama3.2
+ollama pull nomic-embed-text
+docker compose up -d qdrant
+$env:SPRING_DOCKER_COMPOSE_ENABLED = "false"
+$env:SPRING_DATASOURCE_URL = "jdbc:h2:file:./data/chat"
+.\mvnw.cmd spring-boot:run
+```
 
-1.  **Clone the repository**
-    ```bash
-    git clone [https://github.com/mrjashwanthreddy/openai.git](https://github.com/mrjashwanthreddy/openai.git)
-    cd openai
-    ```
+The commands start only Qdrant from [Compose](compose.yml). Prometheus, Grafana and Jaeger are available separately. Keep the demo local and use synthetic prompts because debug logging is enabled.
 
-2.  **Start Ollama**
-    Ensure Ollama is running. You can run it natively.
+## Try it
 
-    *Native:*
-    ```bash
-    ollama pull llama3.2  # Or the model you want to use in application.properties
-    ```
+In another PowerShell window, check [application health](http://localhost:8080/actuator/health) and try a short prompt.
 
-3.  **Configuration**
-    Review `src/main/resources/application.properties` to ensure the model matches what you have pulled.
-    ```properties
-    spring.ai.ollama.chat.options.model=llama3.2
-    ```
+```powershell
+$q = [uri]::EscapeDataString("What is a vector database? Give one example.")
+Invoke-RestMethod "http://localhost:8080/api/chat?message=$q"
+```
 
-## 🏃‍♂️ Running the Application
+The response should be plain text. For the next experiment, inspect the document loader in the retrieval controller and check that the collection has data. Then try `GET /api/rag/document/chat` with a `message` query parameter and a synthetic `username` request header.
 
-Build and run the application using the Maven Wrapper:
+**If only retrieval fails**, check Qdrant on gRPC port 6334 and confirm the embedding model is installed. Stop the local container with `docker compose stop qdrant` when finished.
 
-```bash
-./mvnw spring-boot:run
+---
+
+[Jashwanth Reddy Karumudi](https://github.com/mrjashwanthreddy) · [LinkedIn](https://www.linkedin.com/in/jashwanth-java-developer/)　 ·　 **[Next · Portfolio →](https://github.com/mrjashwanthreddy/jashwanthreddy-portfolio)**
